@@ -1,58 +1,59 @@
 # Auto-Reply Site · 关键词自动回复智能客服
 
-一个纯静态的智能客服聊天网站：访客输入的消息中**包含不同关键词，会触发不同的自动回复**。
+纯静态智能客服网站：访客消息里**出现不同关键词，触发不同的幽默回复**。
 
-- 🤖 18 条内置规则（问候/价格/退货/物流/投诉/转人工/手机号检测……），每条支持多个触发词
-- 🎲 同一规则可配多条回复文案，随机挑选，更像真人
-- ⏱️ 模拟"正在输入"动效与打字延迟
-- 🏷️ 每条回复下方标注命中的规则名和关键词，方便调试
+- 🎭 **56 类话题、1000+ 条回复**：问候、砍价、干饭、摸鱼、emo、星座、抽卡、程序员、脑筋急转弯、手机号/邮箱格式检测……
+- 🎲 同一规则多条文案随机挑选，越聊越不重样
+- ⏱️ "正在输入"动效 + 随机打字延迟，像真人在回
+- 🏷️ 每条回复标注命中的规则与关键词，方便调试
 - 📱 移动端自适应，聊天记录存 localStorage
-- 🆓 零后端、零数据库、零费用 —— GitHub Pages 直接托管
+- 🆓 零后端、零数据库、零费用，GitHub Pages 托管
 
 ## 目录结构
 
 ```
-index.html   # 聊天界面（打开即用）
-rules.js     # ★ 自动回复规则配置 —— 想改回复只改这个文件
-engine.js    # 关键词匹配引擎（一般不用动）
+index.html      # 聊天界面
+rules.js        # ★ 规则库（最终生效的文件，改回复就改它）
+engine.js       # 关键词匹配引擎
+build-rules.js  # 组装脚本：rules/ 目录 → rules.js（可选）
+rules/          # 规则分片源文件（按话题拆分，便于维护）
 ```
+
+## 自定义回复
+
+**方式一（推荐）**：直接编辑 `rules.js`，找到想改的 `RULES.push({...})` 块，增删 `keywords` 或 `reply` 文案，或照格式新增规则：
+
+```js
+RULES.push({
+  name: '招聘',
+  keywords: ['招聘', '招人', '面试', '找工作'],
+  reply: [
+    '我们长期招铲屎官，待遇面议，要求会开罐头 🐱',
+    '简历请发 hr@example.com，暗号：我是来摸鱼的',
+  ],
+});
+```
+
+**方式二**：在 `rules/` 对应话题文件里改，然后运行 `node build-rules.js` 重新合并。
+
+改完 `git push`，GitHub Pages 约 1 分钟后自动更新。
+
+## 匹配规则
+
+- 按 `priority` 从高到低逐条检查：先测 `pattern`（正则），再测 `keywords`（包含匹配，忽略大小写与空格）
+- 先命中先回复；全部落空 → 使用 `FALLBACK_REPLIES` 兜底池
+- 手机号/邮箱等格式检测规则自动获得 `priority: 9`
 
 ## 本地预览
 
 ```bash
-# 任选一种方式启动静态服务器
-npx serve .
-# 或
-python -m http.server 8080
+npx serve .        # 或 python -m http.server 8080
 ```
 
-浏览器打开即可聊天。
+## 部署
 
-## 自定义回复规则
-
-编辑 `rules.js`，每条规则长这样：
-
-```js
-{
-  name: '价格咨询',            // 规则名（调试标签会显示）
-  keywords: ['价格', '多少钱'], // 命中任意一个词即触发（不区分大小写、忽略空格）
-  pattern: /1[3-9]\d{9}/,      // （可选）正则，适合手机号/订单号等格式
-  reply: ['文案A', '文案B'],    // 字符串或数组（数组随机选一条）
-  priority: 5,                 // （可选）越大越优先，默认 0
-}
-```
-
-匹配顺序：`priority` 从高到低，先命中先回复；全部落空使用 `FALLBACK_REPLIES` 兜底。
-
-改完直接 `git push`，GitHub Pages 自动更新。
-
-## 部署到 GitHub Pages
-
-1. 仓库 **Settings → Pages**；
-2. Source 选 **Deploy from a branch**，分支 `main` / 目录 `/ (root)` → Save；
-3. 约 1 分钟后访问 `https://<用户名>.github.io/auto-reply-site/`。
-
-> 注：GitHub Pages 要求仓库为 public（免费账户）。
+仓库 Settings → Pages → Source 选 `main` 分支根目录。
+线上地址：https://xq1125.github.io/auto-reply-site/
 
 ## License
 

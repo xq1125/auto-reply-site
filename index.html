@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>智能客服 · 关键词自动回复</title>
+<title>分身小夏 · 关键词自动回复</title>
 <style>
   :root {
     --brand: #4f6df5;
@@ -35,10 +35,9 @@
   }
   .avatar {
     width: 42px; height: 42px; border-radius: 50%;
-    background: rgba(255,255,255,.22);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 22px;
+    object-fit: cover; object-position: center 30%;
     border: 2px solid rgba(255,255,255,.4);
+    background: rgba(255,255,255,.22);
   }
   header .info { flex: 1; }
   header .info h1 { font-size: 16px; font-weight: 600; }
@@ -62,7 +61,9 @@
   .msg .mini {
     width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center; font-size: 16px;
+    overflow: hidden;
   }
+  .msg .mini img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
   .msg.bot .mini { background: #fff; box-shadow: 0 2px 8px rgba(31,45,120,.12); }
   .msg.user { align-self: flex-end; flex-direction: row-reverse; }
   .msg.user .mini { background: var(--user); color: #fff; }
@@ -136,10 +137,10 @@
 <body>
 <div class="app">
   <header>
-    <div class="avatar">🤖</div>
+    <img class="avatar" src="avatar.jpg" alt="小夏">
     <div class="info">
-      <h1>智能客服小助手</h1>
-      <div class="status"><span class="dot"></span>在线 · 关键词自动回复</div>
+      <h1>分身小夏</h1>
+      <div class="status"><span class="dot"></span>已保研 · 实习摸鱼中 · 颜文字十级选手</div>
     </div>
     <button id="clearBtn">清空对话</button>
   </header>
@@ -149,7 +150,7 @@
   <div class="chips" id="chips"></div>
 
   <footer>
-    <input id="input" type="text" placeholder="输入消息，试试关键词：价格、退货、天气、人工…" autocomplete="off" maxlength="500">
+    <input id="input" type="text" placeholder="跟小夏聊聊：价格、干饭、摸鱼、星座、13812345678…" autocomplete="off" maxlength="500">
     <button id="sendBtn">发送</button>
   </footer>
 </div>
@@ -163,7 +164,7 @@
   const chipsEl = document.getElementById('chips');
   const LS_KEY = 'auto-reply-chat-v1';
 
-  const QUICK = ['你好', '价格是多少', '什么时候发货', '我要退货', '转人工', '讲个笑话'];
+  const QUICK = ['你好呀', '这个多少钱', '我要退货', '讲个笑话', '帮我算一卦', '13812345678', '好无聊', '转人工'];
 
   function now() {
     return new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
@@ -174,7 +175,14 @@
     wrap.className = 'msg ' + role;
     const mini = document.createElement('div');
     mini.className = 'mini';
-    mini.textContent = role === 'bot' ? '🤖' : '🙂';
+    if (role === 'bot') {
+      const im = document.createElement('img');
+      im.src = 'avatar.jpg';
+      im.alt = '小夏';
+      mini.appendChild(im);
+    } else {
+      mini.textContent = '🙂';
+    }
     const col = document.createElement('div');
     col.style.minWidth = '0';
     const bubble = document.createElement('div');
@@ -206,7 +214,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'msg bot';
     wrap.id = 'typing';
-    wrap.innerHTML = '<div class="mini">🤖</div><div class="bubble typing" style="border-radius:14px"><span></span><span></span><span></span></div>';
+    wrap.innerHTML = '<div class="mini"><img src="avatar.jpg" alt="小夏"></div><div class="bubble typing" style="border-radius:14px"><span></span><span></span><span></span></div>';
     msgsEl.appendChild(wrap);
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
@@ -227,7 +235,7 @@
     if (list.length) {
       list.forEach(m => addMsg(m.role, m.text, { ruleName: m.ruleName }, false));
     } else {
-      addMsg('bot', '您好，我是智能客服小助手 🤖\n直接输入您的问题，包含特定关键词我就会给出对应解答；点击下方快捷提问也可以试试～', null, false);
+      addMsg('bot', '你好，我是某人的分身小夏，1+，我在聆听你的言语 (｡･ω･｡)ﾉ♡', null, false);
     }
   }
 
@@ -265,6 +273,12 @@
   restore();
   renderChips();
   input.focus();
+  // 动态显示真实规则/回复数量
+  try {
+    const s = AutoReplyEngine.stats();
+    document.querySelector('header .status').innerHTML =
+      '<span class="dot"></span>在线 · ' + s.rules + ' 类话题 / ' + s.replies + ' 条幽默回复';
+  } catch (e) { console.warn('stats failed', e); }
 </script>
 </body>
 </html>
