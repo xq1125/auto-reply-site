@@ -1,30 +1,13 @@
-// 邮件模块：基于 nodemailer + SMTP（默认 163）
+// 邮件模块：Brevo HTTP API（免费 300 封/天，无需信用卡，HTTPS 发送适配 Serverless）
 // 两封关键邮件：
 //   1) 自动回复访客：告知留言已收到，回复本邮件即可继续沟通
 //   2) 通知站长：Reply-To 设为访客邮箱，站长在邮箱里点"回复"即直达访客
-const nodemailer = require('nodemailer');
-
 const SITE_NAME = process.env.SITE_NAME || '我的网站';
-const SMTP_HOST = process.env.SMTP_HOST || 'smtp.163.com';
-const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
-const SMTP_SECURE = process.env.SMTP_SECURE !== 'false'; // 465 端口默认 SSL
-const SMTP_USER = process.env.SMTP_USER || '';
-const SMTP_PASS = process.env.SMTP_PASS || '';
-const OWNER_EMAIL = process.env.OWNER_EMAIL || SMTP_USER;
-const DRY_RUN = process.env.DRY_RUN === 'true'; // 本地测试：只打印不发送
-
-let transporter = null;
-if (!DRY_RUN) {
-  if (!SMTP_USER || !SMTP_PASS) {
-    console.warn('[mailer] 警告：SMTP_USER / SMTP_PASS 未配置，邮件发送将失败。请参考 .env.example 配置。');
-  }
-  transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: SMTP_PORT,
-    secure: SMTP_SECURE,
-    auth: { user: SMTP_USER, pass: SMTP_PASS },
-  });
-}
+const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
+const SENDER_EMAIL = process.env.SENDER_EMAIL || ''; // 需在 Brevo 完成所有权验证
+const SENDER_NAME = process.env.SENDER_NAME || SITE_NAME;
+const OWNER_EMAIL = process.env.OWNER_EMAIL || '';
+const DRY_RUN = process.env.DRY_RUN === 'true';
 
 function escapeHtml(s) {
   return String(s)
@@ -40,15 +23,30 @@ async function send({ to, replyTo, subject, html }) {
     console.log(`[mailer][DRY_RUN] to=${to} replyTo=${replyTo || '-'} subject=${subject}`);
     return { messageId: 'dry-run' };
   }
-  const info = await transporter.sendMail({
-    from: `"${SITE_NAME}" <${SMTP_USER}>`,
-    to,
-    ...(replyTo ? { replyTo } : {}),
-    subject,
-    html,
+  if (!BREVO_API_KEY || !SENDER_EMAIL || !OWNER_EMAIL) {
+    throw new Error('邮件未配置：需要环境变量 BREVO_API_KEY / SENDER_EMAIL / OWNER_EMAIL');
+  }
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': BREVO_API_KEY,
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: SENDER_NAME, email: SENDER_EMAIL },
+      to: [{ email: to }],
+      ...(replyTo ? { replyTo: { email: replyTo, name: SITE_NAME } } : {}),
+      subject,
+      htmlContent: html,
+    }),
   });
-  console.log(`[mailer] 已发送: ${subject} -> ${to} (messageId=${info.messageId})`);
-  return info;
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Brevo HTTP ${res.status}: ${text.slice(0, 300)}`);
+  let json = {};
+  try { json = JSON.parse(text); } catch {}
+  console.log(`[mailer] 已发送: ${subject} -> ${to} (messageId=${json.messageId || '-'})`);
+  return json;
 }
 
 /** 自动回复给访客 */
@@ -96,4 +94,4 @@ async function sendOwnerNotification({ visitorName, visitorEmail, messageText, t
   });
 }
 
-module.exports = { sendAutoReply, sendOwnerNotification, isConfigured: () => DRY_RUN || (!!SMTP_USER && !!SMTP_PASS) };
+module.exports = { sendAutoReply, sendOwnerNotification, isConfigured: () => DRY_RUN || (!!BREVO_API_KEY && !!SENDER_EMAIL && !!OWNER_EMAIL) };

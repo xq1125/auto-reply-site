@@ -3,84 +3,89 @@
 访客在网站提交留言后：
 
 1. **自动回复访客**：访客邮箱立刻收到"留言已收到"确认邮件（含受理编号）；
-2. **通知站长邮箱**：你的 163 邮箱收到留言全文，且该邮件的 `Reply-To` 被设置为**访客的邮箱**；
+2. **通知站长邮箱**：你的邮箱收到留言全文，且该邮件的 `Reply-To` 被设置为**访客的邮箱**；
 3. **在邮箱直接回复**：你在邮箱里点"回复"，回信就直达访客——无需任何额外收信服务。
 
 ```
-访客 ──留言──▶ 网站服务器 ──① 确认邮件──▶ 访客邮箱
-                    │
-                    └──② 通知邮件(Reply-To=访客)──▶ 站长邮箱 ──点回复──▶ 访客邮箱 ✅
+访客 ──留言──▶ 网站(Vercel) ──① 确认邮件──▶ 访客邮箱
+                  │
+                  └─Brevo API─② 通知邮件(Reply-To=访客)─▶ 站长邮箱 ──点回复──▶ 访客邮箱 ✅
 ```
 
-## 技术栈
+## 技术栈与选型
 
-- Node.js + Express（单进程，无数据库依赖）
-- Nodemailer + 163 SMTP
-- 留言记录存 `data/messages.json`，管理后台 `/admin.html` 可查
-- 内置简易限流（每 IP 10 分钟 5 条），防止被刷
+- **托管**：Vercel Hobby（免费、无需信用卡、Node Serverless）
+- **发信**：Brevo HTTP API（免费 300 封/天、无需信用卡；用 API 而非 SMTP 是因为 Serverless 平台普遍封 SMTP 端口）
+- **接收**：你的任意邮箱（如 163/QQ），只是普通收信，无需任何配置
+- Node.js + Express，内置限流（每 IP 10 分钟 5 条）
 
-## 一、准备 163 邮箱授权码
+> 💡 为什么不用 Render/Koyeb/Fly：它们创建免费服务现在都要求绑定信用卡。Vercel + Brevo 组合全程零卡片。
 
-1. 网页登录 [mail.163.com](https://mail.163.com)
-2. **设置 → POP3/SMTP/IMAP** → 开启 **SMTP 服务**
-3. 按提示用手机发短信验证，获得 **客户端授权码**（4 位一组的字符串）
-   > ⚠️ 配置用的是这个授权码，**不是**你的登录密码。
+## 一、注册 Brevo 并拿 API Key（约 5 分钟）
 
-## 二、本地运行（可选）
+1. 打开 [https://www.brevo.com](https://www.brevo.com) → **Sign up free**（邮箱注册，不要选付费计划）；
+2. 左侧 **Settings → API Keys** → 创建 Key，复制 `xkeysib-...` 开头的密钥；
+3. 左侧 **Senders, Domains & Dedicated IPs → Senders** → **Add a new sender**：
+   - 填你的邮箱（如 `xxx@163.com`）和显示名称 → 保存；
+   - Brevo 会发一封验证邮件到该邮箱，**点击确认链接**（没收到就查垃圾箱）。
 
-```bash
-npm install
-copy .env.example .env   # Windows；macOS/Linux 用 cp
-# 编辑 .env，填入 SMTP_USER / SMTP_PASS
-npm start                # 打开 http://localhost:3000
-```
+## 二、部署到 Vercel（约 3 分钟）
 
-本地快速自测（不真正发邮件，只在控制台打印）：`.env` 里设 `DRY_RUN=true`。
-
-## 三、部署到 Render（免费）
-
-1. 注册/登录 [render.com](https://render.com)，用 GitHub 账号授权登录；
-2. **New → Web Service**，选择本仓库 `auto-reply-site`；
-3. Render 会读取 `render.yaml` 自动填好构建/启动命令，只需在 **Environment Variables** 里补 4 个值：
+1. 打开 [https://vercel.com/signup](https://vercel.com/signup) → 用 **Continue with GitHub** 登录（免费 Hobby 计划，无需信用卡）；
+2. **Add New → Project** → Import 本仓库 `xq1125/auto-reply-site`；
+3. Framework 选 **Other**，构建配置全部留默认（`vercel.json` 已写好）；
+4. 展开 **Environment Variables**，填 5 个值：
 
    | 变量 | 值 |
    |---|---|
-   | `SMTP_USER` | 你的 163 邮箱，如 `xxx@163.com` |
-   | `SMTP_PASS` | 第一步拿到的授权码 |
-   | `OWNER_EMAIL` | 接收通知的邮箱（可与 SMTP_USER 相同） |
-   | `SITE_NAME` | 网站显示名称 |
+   | `BREVO_API_KEY` | 第一步拿到的 `xkeysib-...` 密钥 |
+   | `SENDER_EMAIL` | 第一步验证过的发件邮箱 |
+   | `OWNER_EMAIL` | 接收留言通知的邮箱（你的 163） |
+   | `SITE_NAME` | 网站名称 |
+   | `ADMIN_TOKEN` | 自己编一个随机长字符串 |
 
-4. Region 选 **Singapore**；点 **Create Web Service**，约 2 分钟部署完成；
-5. 得到公网地址 `https://auto-reply-site.onrender.com`，发给任何人即可留言。
+5. 点 **Deploy**，约 1 分钟完成，得到 `https://auto-reply-site-xxx.vercel.app`。
 
-### 免费套餐注意事项
+## 三、验证
 
-- **冷启动**：15 分钟无访问会休眠，下次访问首次响应约 30~60 秒（付费 Starter 无此限制）；
-- **文件系统临时**：重启后 `data/messages.json` 会清空，但**邮件通知不受影响**（邮箱才是主记录）；
-- 若 163 对海外 IP 登录风控拦截（日志出现 `535 Error: authentication failed`），可改用国内服务器部署，或换 Gmail + App Password。
+1. 浏览器打开网站，提交一条留言（邮箱填你自己的）；
+2. 收到两封邮件：给"访客"的自动回复 + 给"站长"的留言通知；
+3. 在站长通知邮件里点 **回复** → 收件人应自动是访客邮箱 → 发送成功即全链路打通 🎉
 
-## 四、管理后台
+## 管理后台
 
-部署后访问 `https://你的域名/admin.html`，输入 `ADMIN_TOKEN`（Render 环境变量里生成/自设）即可查看历史留言。
+访问 `https://你的域名/admin.html`，输入 `ADMIN_TOKEN` 查看近期留言。
+注意：Serverless 环境 `/tmp` 存储随实例销毁清空，**邮箱通知才是永久记录**。
 
 ## 环境变量一览
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `SMTP_USER` | ✅ | SMTP 登录邮箱（163 要求发件人必须与登录账号一致） |
-| `SMTP_PASS` | ✅ | 客户端授权码 |
-| `OWNER_EMAIL` | — | 接收留言通知的邮箱，默认同 SMTP_USER |
-| `SMTP_HOST` | — | 默认 `smtp.163.com` |
-| `SMTP_PORT` | — | 默认 `465`（SSL） |
+| `BREVO_API_KEY` | ✅ | Brevo API 密钥 |
+| `SENDER_EMAIL` | ✅ | 已通过 Brevo 验证的发件邮箱 |
+| `OWNER_EMAIL` | ✅ | 接收留言通知的邮箱 |
 | `SITE_NAME` | — | 站点名称，出现在邮件标题/正文 |
-| `ADMIN_TOKEN` | ✅ | 管理接口令牌，务必改成随机长字符串 |
+| `ADMIN_TOKEN` | ✅ | 管理接口令牌 |
 | `DRY_RUN` | — | `true` 时只打印不发送 |
 
 ## 本地开发
 
 ```bash
-npm run dev   # node --watch 热重载
+npm install
+copy .env.example .env   # Windows；macOS/Linux 用 cp
+# 填好 .env 后
+npm start                # http://localhost:3000
 ```
+
+## 备选：Render 部署（需信用卡）
+
+仓库保留了 `render.yaml` 和 SMTP 版历史提交（v1.0），有卡用户可参考 git 历史切回 nodemailer + 163 SMTP 方案。
+
+## 已知限制
+
+- 免费 Brevo 每天 300 封，对留言类网站绰绰有余；
+- 邮件偶尔可能进访客垃圾箱，建议访客留常用邮箱；
+- `*.vercel.app` 域名在中国大陆部分地区访问不稳定，正式使用建议绑定自有域名（Vercel 免费支持）。
 
 ## License
 

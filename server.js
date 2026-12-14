@@ -108,6 +108,11 @@ app.get('/api/admin/messages', requireAdmin, (req, res) => {
 
 app.get('/healthz', (_req, res) => res.json({ ok: true, site: SITE_NAME }));
 
-app.listen(PORT, () => {
-  console.log(`${SITE_NAME} 已启动: http://localhost:${PORT} (邮件配置: ${mailer.isConfigured() ? 'OK' : '未配置'})`);
-});
+// 本地直接运行；Vercel Serverless 由 api/index.js 导入 app 导出
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`${SITE_NAME} 已启动: http://localhost:${PORT} (邮件配置: ${mailer.isConfigured() ? 'OK' : '未配置'})`);
+  });
+}
+
+module.exports = app;

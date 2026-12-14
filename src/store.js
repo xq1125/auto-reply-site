@@ -1,9 +1,9 @@
-// 留言存储：JSON 文件（免费套餐重启会丢失，邮件通知才是主记录）
-// 生产环境建议换 SQLite 或外部数据库
+// 留言存储：JSON 文件（Serverless 环境写在 /tmp，实例销毁即清空；邮件通知才是主记录）
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(os.tmpdir(), 'auto-reply-data');
 const FILE = path.join(DATA_DIR, 'messages.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
